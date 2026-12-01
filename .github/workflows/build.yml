@@ -1,0 +1,39 @@
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write            # a tag publishes a release
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install 64tass
+        run: sudo apt-get update && sudo apt-get install -y 64tass
+      - name: Build RANDIMG (a picture that is left out fails the build)
+        run: python3 tools/build.py --strict --version "${GITHUB_REF_NAME//[^0-9A-Za-z.]/_}"
+      - name: Check the folder
+        run: |
+          set -e
+          cd build/RANDIMG
+          test -s RANDIMG.PF && test -s PFILE.INF && test -s PICS.LST
+          n=$(grep -c . PICS.LST); p=$(ls IMAGES/*.ANS | wc -l)
+          echo "$n names in PICS.LST, $p pictures"
+          test "$n" = "$p"
+          # every name in PICS.LST has its picture
+          tr -d '\r' < PICS.LST | while read -r b; do test -f "IMAGES/$b.ANS" || { echo "missing IMAGES/$b.ANS"; exit 1; }; done
+          # RANDIMG counts at most 144 names
+          test "$n" -le 144
+      - name: Package
+        run: cd build && zip -r RANDIMG.zip RANDIMG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RANDIMG
+          path: build/RANDIMG.zip
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/RANDIMG.zip
