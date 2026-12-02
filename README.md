@@ -6,7 +6,8 @@ it ships with. Y or Return shows another, N leaves. Callers on ASCII or PETSCII 
 
 | Folder | Contents |
 | --- | --- |
-| `pictures/` | the `.ANS` pictures (the source of truth; names up to 12 characters, at most 9216 bytes each) |
+| `pictures/ansi/` | the `.ANS` pictures (the source of truth; names up to 12 characters, at most 9216 bytes each) |
+| `pictures/petscii/` | the `.P40` PETSCII pictures (40 columns), (`PETS.LST` is made by the build) |
 | `src/` | `RANDIMG.ASM` and `u64bbs.inc` (the PFile SDK header, ABI 1; keep it in step with the board) |
 | `tools/` | `build.py` (makes `build/RANDIMG/`), `mkindex.py` (writes `PICS.LST`), `deploy.py` (FTP upload) |
 | `.github/workflows/build.yml` | the pipeline |
@@ -57,12 +58,12 @@ In `LOCAL/MODULES/LOGON/WELCOME.ASC`, the C-Net `sys.welcome` question works as 
 
 ## Add a picture
 
-Copy `NAME.ANS` into `pictures/` (capitals, up to 12 characters, a DOS Ctrl-Z at the end is dropped), build, deploy.
-`PICS.LST` is made by the build; the PFile does not change. The list holds 144 pictures at most.
+Copy `NAME.ANS` into `pictures/ansi/` (capitals, up to 12 characters, a DOS Ctrl-Z at the end is dropped), build, deploy.
+`PICS.LST` is made by the build; the PFile does not change. Each list (`PICS.LST`, `PETS.LST`) holds 176 pictures at most.
 
 ## How it works
 
-`RANDIMG.PF` reads `PICS.LST` from its own folder (`api_read_own`), picks a random name that is not in a 144-bit
+`RANDIMG.PF` reads `PICS.LST` from its own folder (`api_read_own`), picks a random name that is not in a 176-bit
 "seen" map kept in its state block, clears the screen and shows `NAME.ANS` from the `IMAGES` folder (`api_show`, which also looks in the PFile's own folder when there is no `IMAGES`). When every picture was
 shown the map is cleared. It needs board services 21 to 23 (`api_files`, `api_read_own`, `api_show`), so use an
 Ultimate64BBS of build 416 or newer (`IMAGES` needs it; the services alone, 411).

@@ -4,7 +4,7 @@
   python3 tools/build.py [--version N] [--strict]
 
 Needs 64tass (https://sourceforge.net/projects/tass64/). Assembles src/RANDIMG.ASM into RANDIMG.PF, writes
-PFILE.INF (title, ABI, size, CRC-32), and runs tools/mkindex.py over pictures/ (the .ANS files into IMAGES/, PICS.LST next to the PFile)."""
+PFILE.INF (title, ABI, size, CRC-32), and runs tools/mkindex.py over pictures/ansi/ (the .ANS files into IMAGES/, PICS.LST next to the PFile)."""
 import argparse, os, subprocess, sys, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,15 +30,23 @@ def main():
         sys.exit("RANDIMG.PF is not a PFile or is over %d bytes (%d)" % (MAX_PF, len(data)))
     crc = zlib.crc32(data) & 0xFFFFFFFF
     with open(os.path.join(OUT, "PFILE.INF"), "w", newline="\r\n") as f:
-        f.write("TITLE Random ANSI picture\nABI %d\nVERSION %s\nAUTHOR \nSIZE %d\nCRC %08X\n"
+        f.write("TITLE Random picture\nABI %d\nVERSION %s\nAUTHOR \nSIZE %d\nCRC %08X\n"
                 % (data[2] | data[3] << 8, a.version, len(data), crc))
     img = os.path.join(OUT, "IMAGES")           # the pictures go to RANDIMG/IMAGES, the index next to the PFile
-    args = [sys.executable, os.path.join(ROOT, "tools", "mkindex.py"), os.path.join(ROOT, "pictures"), img]
+    args = [sys.executable, os.path.join(ROOT, "tools", "mkindex.py"), os.path.join(ROOT, "pictures", "ansi"), img]
     if a.strict:
         args.append("--strict")
     if subprocess.run(args).returncode:
         sys.exit(1)
     os.replace(os.path.join(img, "PICS.LST"), os.path.join(OUT, "PICS.LST"))
+    pet = os.path.join(OUT, "PETSCII")          # the PETSCII pictures (.P40) go to RANDIMG/PETSCII, PETS.LST next to the PFile
+    args = [sys.executable, os.path.join(ROOT, "tools", "mkindex.py"), os.path.join(ROOT, "pictures", "petscii"), pet,
+            "--ext", "P40", "--list", "PETS.LST"]
+    if a.strict:
+        args.append("--strict")
+    if subprocess.run(args).returncode:
+        sys.exit(1)
+    os.replace(os.path.join(pet, "PETS.LST"), os.path.join(OUT, "PETS.LST"))
     print("RANDIMG.PF: %d bytes, CRC %08X -> %s" % (len(data), crc, OUT))
 
 

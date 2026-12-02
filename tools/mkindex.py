@@ -20,6 +20,7 @@ def main():
     ap.add_argument("src")
     ap.add_argument("out")
     ap.add_argument("--ext", default="ANS")
+    ap.add_argument("--list", default="PICS.LST", help="the name of the index (PETS.LST for the PETSCII pictures)")
     ap.add_argument("--strict", action="store_true", help="exit 1 when a picture was left out (the CI uses this)")
     a = ap.parse_args()
     ext = a.ext.upper()
@@ -45,7 +46,7 @@ def main():
         seen.add(base)
         open(os.path.join(a.out, base + "." + ext), "wb").write(d)
         rows.append(base)
-    open(os.path.join(a.out, "PICS.LST"), "wb").write(b"".join(r.encode() + b"\r\n" for r in rows))
+    open(os.path.join(a.out, a.list), "wb").write(b"".join(r.encode() + b"\r\n" for r in rows))
     print("%d pictures in %s" % (len(rows), a.out))
     if skipped and a.strict:
         sys.exit(1)
