@@ -7,7 +7,7 @@ it ships with. Y or Return shows another, N leaves. Callers on ASCII or PETSCII 
 | Folder | Contents |
 | --- | --- |
 | `pictures/ansi/` | the `.ANS` pictures (the source of truth; names up to 12 characters, at most 9216 bytes each) |
-| `pictures/petscii/` | the `.P40` PETSCII pictures (40 columns), (`PETS.LST` is made by the build) |
+| `pictures/petscii/` | the `.P40` PETSCII pictures (40 columns) and their centered `.P80` versions (`python3 tools/p40to80.py` makes the missing ones; `PETS.LST` is made by the build) |
 | `src/` | `RANDIMG.ASM` and `u64bbs.inc` (the PFile SDK header, ABI 1; keep it in step with the board) |
 | `tools/` | `build.py` (makes `build/RANDIMG/`), `mkindex.py` (writes `PICS.LST`), `deploy.py` (FTP upload) |
 | `.github/workflows/build.yml` | the pipeline |

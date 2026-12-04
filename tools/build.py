@@ -47,6 +47,13 @@ def main():
     if subprocess.run(args).returncode:
         sys.exit(1)
     os.replace(os.path.join(pet, "PETS.LST"), os.path.join(OUT, "PETS.LST"))
+    args = [sys.executable, os.path.join(ROOT, "tools", "mkindex.py"), os.path.join(ROOT, "pictures", "petscii"), pet,
+            "--ext", "P80", "--list", "P80.LST"]        # the centered 80 column versions (tools/p40to80.py makes them)
+    if a.strict:
+        args.append("--strict")
+    if subprocess.run(args).returncode:
+        sys.exit(1)
+    os.remove(os.path.join(pet, "P80.LST"))             # (the board picks .P80 or .P40 by the caller's width: one list)
     print("RANDIMG.PF: %d bytes, CRC %08X -> %s" % (len(data), crc, OUT))
 
 
