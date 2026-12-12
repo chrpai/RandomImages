@@ -6,7 +6,7 @@
 ; picture, copy it into the folder and add its name, there is nothing to rebuild.
 ; Y or Return: another one, N leaves, R repeats the last one (debug), F (or S): asks for the file name of a picture to see (ANSI: IMAGES/NAME.ANS, PETSCII: PETSCII/NAME). A PETSCII caller leaves with the screen cleared and the lower case set ($93, $0E).
         .enc "none"
-        DEBUG = 1                       ; 1: after each picture say which one it was (set to 0 for the shipped build)
+        DEBUG = 0                       ; 1: after each picture say which one it was (set to 0 for the shipped build)
 .include "u64bbs.inc"
         * = $E000
         #pf_header pf_enter, pf_input
