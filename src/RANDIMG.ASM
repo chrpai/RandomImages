@@ -15,6 +15,7 @@ MAXPICS = 176                   ; the size of the 'seen' bitmap in PF_STATE (22 
 seen    = PF_STATE+22           ; how many pictures were shown since the bitmap was cleared
 pet     = PF_STATE+23           ; 0 an ANSI caller, 1 a PETSCII caller
 last    = PF_STATE+32           ; debug: the path of the picture shown last (24 bytes), for R
+share   = PF_STATE+25           ; 1: the name in PICS.LST had a + in front: the picture uses row 24 itself, only columns 1-57 are blanked for the question
 ask     = PF_STATE+24           ; debug: 1: F was pressed, the next line is the file name of the picture to show
 p_ptr   = PF_SCRATCH+200        ; the text of the list (it stays in the transient buffer while this event runs)
 p_cnt   = PF_SCRATCH+202
@@ -183,6 +184,13 @@ _fl     lda n_dir,x
 _fd     tya
         tax
         ldy p_idx
+        lda #0
+        sta share
+        lda ($FB),y             ; "+NAME": the picture shares the last row with the question
+        cmp #'+'
+        bne _cl
+        inc share
+        jsr step
 _cl     lda ($FB),y
         cmp #' '+1
         bcc _ce
@@ -218,9 +226,7 @@ _cs     jsr api_print
         jsr api_mci
 _shown  ldx pet                 ; an ANSI caller: the question is always on the last row (24), whatever the picture left the cursor on
         bne _np
-        lda #<s_row
-        ldy #>s_row
-        jsr api_print
+        jsr row24
 _np
 .if DEBUG
         lda #<s_was             ; debug: "that was NAME. " on the line of the question
@@ -267,9 +273,7 @@ ask_name:
         jsr api_mode            ; lines
         ldx pet
         bne _ap
-        lda #<s_row
-        ldy #>s_row
-        jsr api_print
+        jsr row24
         jmp _an
 _ap     lda #<s_nl
         ldy #>s_nl
@@ -296,9 +300,7 @@ _lcd    lda PF_SCRATCH+100
         bne _go
         ldx pet                 ; nothing typed: the question again
         bne _pq
-        lda #<s_row
-        ldy #>s_row
-        jsr api_print
+        jsr row24
 _pq     jmp do_prompt
 _go     ldx #0                  ; PF_SCRATCH = "IMAGES/" or "PETSCII/", then the name
         lda pet
@@ -311,7 +313,9 @@ _lfl    lda n_dir,x
         inx
         iny
         bne _lfl
-_lfd    ldx #0
+_lfd    lda #0
+        sta share
+        ldx #0
 _ln     lda PF_SCRATCH+100,x
         beq _lne
         cmp #'a'
@@ -328,6 +332,15 @@ _lne    lda #0
         jmp do_show
 
 .endif
+row24   lda share               ; ANSI: the question's row: whole row cleared, or only columns 1-57
+        bne _rp
+        lda #<s_rowf
+        ldy #>s_rowf
+        jmp api_print
+_rp     lda #<s_row
+        ldy #>s_row
+        jmp api_print
+
 step    iny
         bne _s
         inc $FC
@@ -349,6 +362,7 @@ s_name  .text 25, "c6", "File name (Return: none): ", 25, "cf", 0
 s_row   .text 27, "[0m", 27, "[24;1H"          ; ANSI: the last row, columns 1-57 blanked (the right part of the row stays: a picture may end there)
         .fill 57, 32
         .text 27, "[24;1H", 0
+s_rowf  .text 27, "[0m", 27, "[24;1H", 27, "[K", 0
 s_was   .text 25, "c6", 0
 s_dot   .text ": ", 0
 s_more  .text 25, "c6Would you like to see another (", 25, "ca", "Y", 25, "c6", "/", 25, "cb", "n", 25, "c6"
