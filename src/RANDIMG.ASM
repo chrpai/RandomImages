@@ -4,7 +4,7 @@
 ; PETS.LST. An ASCII caller is not shown anything (the PFile leaves at once).
 ; PICS.LST / PETS.LST are one picture per line (the name without the extension, up to 12 characters): to add a
 ; picture, copy it into the folder and add its name, there is nothing to rebuild.
-; Y or Return: another one, N leaves. A PETSCII caller leaves with the screen cleared and the lower case set ($93, $0E).
+; Y or Return: another one, N leaves, F (or S): asks for the file name of a picture to see (ANSI: IMAGES/NAME.ANS, PETSCII: PETSCII/NAME). A PETSCII caller leaves with the screen cleared and the lower case set ($93, $0E).
         .enc "none"
         DEBUG = 1                       ; 1: after each picture say which one it was (set to 0 for the shipped build)
 .include "u64bbs.inc"
@@ -14,6 +14,7 @@
 MAXPICS = 176                   ; the size of the 'seen' bitmap in PF_STATE (22 bytes)
 seen    = PF_STATE+22           ; how many pictures were shown since the bitmap was cleared
 pet     = PF_STATE+23           ; 0 an ANSI caller, 1 a PETSCII caller
+ask     = PF_STATE+24           ; debug: 1: F was pressed, the next line is the file name of the picture to show
 p_ptr   = PF_SCRATCH+200        ; the text of the list (it stays in the transient buffer while this event runs)
 p_cnt   = PF_SCRATCH+202
 p_idx   = PF_SCRATCH+203
@@ -35,11 +36,22 @@ _ok     sty pet
         jmp show_one
 
 pf_input:
-        cmp #13
+.if DEBUG
+        ldx ask                 ; debug: F was pressed, this is the line with the file name
+        beq _key
+        jmp name_in
+.endif
+_key    cmp #13
         beq show_one
         and #$DF
         cmp #'Y'
         beq show_one
+.if DEBUG
+        cmp #'S'                ; debug: F (or S) asks for the file name of a picture to see
+        beq ask_name
+        cmp #'F'
+        beq ask_name
+.endif
         cmp #'N'
         beq _bye
         lda #PF_STAY
@@ -69,7 +81,7 @@ _n      lda n_list,x
         cpy #9
         bcc _n
         jsr api_read_own
-        bcs _gone
+        bcs p_gone
         sta p_ptr
         sty p_ptr+1
         sta $FB
@@ -92,7 +104,7 @@ _nx     iny
         inc $FC
         bne _c
 _cd     lda p_cnt
-        beq _gone
+        beq p_gone
         cmp #MAXPICS+1
         bcc _cnt
         lda #MAXPICS
@@ -132,7 +144,7 @@ _pick   jsr api_rand
         sta $FC
         ldy #0
 _sk     lda ($FB),y             ; skip the characters at or below the space
-        beq _gone
+        beq p_gone
         cmp #' '+1
         bcs _nm
         jsr step
@@ -141,7 +153,7 @@ _nm     lda p_idx
         beq _cp
         dec p_idx
 _ov     lda ($FB),y             ; over this name
-        beq _gone
+        beq p_gone
         cmp #' '+1
         bcc _sk
         jsr step
@@ -172,7 +184,7 @@ _cl     lda ($FB),y
         jmp _cl
 _ce     lda #0
         sta PF_SCRATCH,x
-        lda #<s_cls             ; clear, then the picture
+do_show lda #<s_cls             ; clear, then the picture
         ldy #>s_cls
         ldx pet
         beq _cs
@@ -186,7 +198,12 @@ _cs     jsr api_print
         lda #<s_miss            ; the list names a picture that is not in the folder
         ldy #>s_miss
         jsr api_mci
-_shown
+_shown  ldx pet                 ; an ANSI caller: the question is always on the last row (24), whatever the picture left the cursor on
+        bne _np
+        lda #<s_row
+        ldy #>s_row
+        jsr api_print
+_np
 .if DEBUG
         lda #<s_was             ; debug: "that was NAME. " on the line of the question
         ldy #>s_was
@@ -203,19 +220,96 @@ _dn     clc
         ldy #>s_dot
         jsr api_mci
 .endif
-        lda #<(s_more+DEBUG*3)  ; (DEBUG: the question follows "that was NAME. " on the same line: its own new line is skipped)
-        ldy #>(s_more+DEBUG*3)
+do_prompt
+        lda #<s_more
+        ldy #>s_more
         ldx pet
         beq _ms
-        lda #<(s_pmore+DEBUG*3)
-        ldy #>(s_pmore+DEBUG*3)
+        lda #<s_pmore
+        ldy #>s_pmore
 _ms     jsr api_mci
+.if DEBUG
+        lda #0                  ; (back to single keys after a name was asked)
+        sta ask
+        lda #1
+        jsr api_mode
+.endif
         jsr api_flush
         lda #PF_STAY
         rts
-_gone   lda #PF_LEAVE
+p_gone   lda #PF_LEAVE
         rts
 
+.if DEBUG
+; S or F: the question gives way to "Picture name:" (on the last row for ANSI), the board edits the line
+ask_name:
+        lda #1
+        sta ask
+        lda #0
+        jsr api_mode            ; lines
+        ldx pet
+        bne _ap
+        lda #<s_row
+        ldy #>s_row
+        jsr api_print
+        jmp _an
+_ap     lda #<s_nl
+        ldy #>s_nl
+        jsr api_mci
+_an     lda #<s_name
+        ldy #>s_name
+        jsr api_mci
+        lda #PF_STAY
+        rts
+
+; the line arrived (AY): empty = back to the question, else the picture of that name (upper case) is shown like a random one
+name_in sta $FB
+        sty $FC
+        ldy #0
+_lc     lda ($FB),y             ; (the line first: the services use $FB/$FC themselves)
+        sta PF_SCRATCH+100,y
+        beq _lcd
+        iny
+        cpy #12
+        bcc _lc
+        lda #0
+        sta PF_SCRATCH+100,y
+_lcd    lda PF_SCRATCH+100
+        bne _go
+        ldx pet                 ; nothing typed: the question again
+        bne _pq
+        lda #<s_row
+        ldy #>s_row
+        jsr api_print
+_pq     jmp do_prompt
+_go     ldx #0                  ; PF_SCRATCH = "IMAGES/" or "PETSCII/", then the name
+        lda pet
+        beq _lf
+        ldx #8
+_lf     ldy #0
+_lfl    lda n_dir,x
+        beq _lfd
+        sta PF_SCRATCH,y
+        inx
+        iny
+        bne _lfl
+_lfd    ldx #0
+_ln     lda PF_SCRATCH+100,x
+        beq _lne
+        cmp #'a'
+        bcc _lu
+        cmp #'z'+1
+        bcs _lu
+        and #$DF
+_lu     sta PF_SCRATCH,y
+        inx
+        iny
+        bne _ln
+_lne    lda #0
+        sta PF_SCRATCH,y
+        jmp do_show
+
+.endif
 step    iny
         bne _s
         inc $FC
@@ -231,7 +325,19 @@ s_cls   .text 27, "[2J", 27, "[H", 0
 s_pcls  .byte $93, 0
 s_miss  .text 25, "n1", "(that picture is not in the folder)", 0
 s_nl    .text 25, "n1", 0
-s_was   .text 25, "n1", 25, "c6", "that was ", 0
+.if DEBUG
+s_name  .text 25, "c6", "File name (Return: none): ", 25, "cf", 0
+.endif
+s_row   .text 27, "[24;1H", 27, "[K", 0   ; ANSI: the last row, cleared
+s_was   .text 25, "c6", "that was ", 0
 s_dot   .text ". ", 0
-s_more  .text 25, "n1", 25, "c6Would you like to see another (", 25, "ca", "Y", 25, "c6", "/", 25, "cb", "n", 25, "c6", ")? ", 25, "cf", 0
-s_pmore .text 25, "n1", 25, "c6would you like to see another (", 25, "ca", "y", 25, "c6", "/", 25, "cb", "n", 25, "c6", ")? ", 25, "cf", 0
+s_more  .text 25, "c6Would you like to see another (", 25, "ca", "Y", 25, "c6", "/", 25, "cb", "n", 25, "c6"
+.if DEBUG
+        .text "/", 25, "cb", "f", 25, "c6"
+.endif
+        .text ")? ", 25, "cf", 0
+s_pmore .text 25, "n1", 25, "c6would you like to see another (", 25, "ca", "y", 25, "c6", "/", 25, "cb", "n", 25, "c6"
+.if DEBUG
+        .text "/", 25, "cb", "f", 25, "c6"
+.endif
+        .text ")? ", 25, "cf", 0
