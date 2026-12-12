@@ -6,7 +6,8 @@
 ; picture, copy it into the folder and add its name, there is nothing to rebuild.
 ; Y or Return: another one, N leaves. A PETSCII caller leaves with the screen cleared and the lower case set ($93, $0E).
         .enc "none"
-        .include "u64bbs.inc"
+        DEBUG = 1                       ; 1: after each picture say which one it was (set to 0 for the shipped build)
+.include "u64bbs.inc"
         * = $E000
         #pf_header pf_enter, pf_input
 
@@ -185,12 +186,29 @@ _cs     jsr api_print
         lda #<s_miss            ; the list names a picture that is not in the folder
         ldy #>s_miss
         jsr api_mci
-_shown  lda #<s_more
-        ldy #>s_more
+_shown
+.if DEBUG
+        lda #<s_was             ; debug: "that was NAME. " on the line of the question
+        ldy #>s_was
+        jsr api_mci
+        lda #7                  ; (the name starts after IMAGES/ or PETSCII/ in the path the program opened)
+        ldx pet
+        beq _dn
+        lda #8
+_dn     clc
+        adc #<PF_SCRATCH
+        ldy #>PF_SCRATCH
+        jsr api_print
+        lda #<s_dot
+        ldy #>s_dot
+        jsr api_mci
+.endif
+        lda #<(s_more+DEBUG*3)  ; (DEBUG: the question follows "that was NAME. " on the same line: its own new line is skipped)
+        ldy #>(s_more+DEBUG*3)
         ldx pet
         beq _ms
-        lda #<s_pmore
-        ldy #>s_pmore
+        lda #<(s_pmore+DEBUG*3)
+        ldy #>(s_pmore+DEBUG*3)
 _ms     jsr api_mci
         jsr api_flush
         lda #PF_STAY
@@ -213,5 +231,7 @@ s_cls   .text 27, "[2J", 27, "[H", 0
 s_pcls  .byte $93, 0
 s_miss  .text 25, "n1", "(that picture is not in the folder)", 0
 s_nl    .text 25, "n1", 0
+s_was   .text 25, "n1", 25, "c6", "that was ", 0
+s_dot   .text ". ", 0
 s_more  .text 25, "n1", 25, "c6Would you like to see another (", 25, "ca", "Y", 25, "c6", "/", 25, "cb", "n", 25, "c6", ")? ", 25, "cf", 0
 s_pmore .text 25, "n1", 25, "c6would you like to see another (", 25, "ca", "y", 25, "c6", "/", 25, "cb", "n", 25, "c6", ")? ", 25, "cf", 0
