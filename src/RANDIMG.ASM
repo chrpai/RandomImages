@@ -4,7 +4,7 @@
 ; PETS.LST. An ASCII caller is not shown anything (the PFile leaves at once).
 ; PICS.LST / PETS.LST are one picture per line (the name without the extension, up to 12 characters): to add a
 ; picture, copy it into the folder and add its name, there is nothing to rebuild.
-; Y or Return: another one, N leaves, F (or S): asks for the file name of a picture to see (ANSI: IMAGES/NAME.ANS, PETSCII: PETSCII/NAME). A PETSCII caller leaves with the screen cleared and the lower case set ($93, $0E).
+; Y or Return: another one, N leaves, R repeats the last one (debug), F (or S): asks for the file name of a picture to see (ANSI: IMAGES/NAME.ANS, PETSCII: PETSCII/NAME). A PETSCII caller leaves with the screen cleared and the lower case set ($93, $0E).
         .enc "none"
         DEBUG = 1                       ; 1: after each picture say which one it was (set to 0 for the shipped build)
 .include "u64bbs.inc"
@@ -14,6 +14,7 @@
 MAXPICS = 176                   ; the size of the 'seen' bitmap in PF_STATE (22 bytes)
 seen    = PF_STATE+22           ; how many pictures were shown since the bitmap was cleared
 pet     = PF_STATE+23           ; 0 an ANSI caller, 1 a PETSCII caller
+last    = PF_STATE+32           ; debug: the path of the picture shown last (24 bytes), for R
 ask     = PF_STATE+24           ; debug: 1: F was pressed, the next line is the file name of the picture to show
 p_ptr   = PF_SCRATCH+200        ; the text of the list (it stays in the transient buffer while this event runs)
 p_cnt   = PF_SCRATCH+202
@@ -51,6 +52,15 @@ _key    cmp #13
         beq ask_name
         cmp #'F'
         beq ask_name
+        cmp #'R'                ; debug: R shows the same picture again
+        bne _nr
+        ldx #23
+_rs     lda last,x
+        sta PF_SCRATCH,x
+        dex
+        bpl _rs
+        jmp do_show
+_nr
 .endif
         cmp #'N'
         beq _bye
@@ -184,7 +194,15 @@ _cl     lda ($FB),y
         jmp _cl
 _ce     lda #0
         sta PF_SCRATCH,x
-do_show lda #<s_cls             ; clear, then the picture
+do_show
+.if DEBUG
+        ldx #23                 ; debug: remember the path for R
+_sv     lda PF_SCRATCH,x
+        sta last,x
+        dex
+        bpl _sv
+.endif
+        lda #<s_cls             ; clear, then the picture
         ldy #>s_cls
         ldx pet
         beq _cs
@@ -328,16 +346,18 @@ s_nl    .text 25, "n1", 0
 .if DEBUG
 s_name  .text 25, "c6", "File name (Return: none): ", 25, "cf", 0
 .endif
-s_row   .text 27, "[24;1H", 27, "[K", 0   ; ANSI: the last row, cleared
-s_was   .text 25, "c6", "that was ", 0
-s_dot   .text ". ", 0
+s_row   .text 27, "[0m", 27, "[24;1H"          ; ANSI: the last row, columns 1-57 blanked (the right part of the row stays: a picture may end there)
+        .fill 57, 32
+        .text 27, "[24;1H", 0
+s_was   .text 25, "c6", 0
+s_dot   .text ": ", 0
 s_more  .text 25, "c6Would you like to see another (", 25, "ca", "Y", 25, "c6", "/", 25, "cb", "n", 25, "c6"
 .if DEBUG
-        .text "/", 25, "cb", "f", 25, "c6"
+        .text "/", 25, "cb", "f", 25, "c6", "/", 25, "cb", "r", 25, "c6"
 .endif
         .text ")? ", 25, "cf", 0
 s_pmore .text 25, "n1", 25, "c6would you like to see another (", 25, "ca", "y", 25, "c6", "/", 25, "cb", "n", 25, "c6"
 .if DEBUG
-        .text "/", 25, "cb", "f", 25, "c6"
+        .text "/", 25, "cb", "f", 25, "c6", "/", 25, "cb", "r", 25, "c6"
 .endif
         .text ")? ", 25, "cf", 0
